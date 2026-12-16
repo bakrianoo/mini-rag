@@ -1,0 +1,1 @@
+from models.db_schemes.minirag.schemes.quiz_attempt import QuizAttempt

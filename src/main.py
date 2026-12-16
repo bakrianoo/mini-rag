@@ -4,7 +4,7 @@ from sqlalchemy.engine import URL
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
 
-from routes import base, nlp, chat, board, quiz, planner, projects, auth
+from routes import base, nlp, chat, board, quiz, planner, projects
 from utils.auth import get_current_user, limit_gemini_usage
 from helpers.config import get_settings
 from stores.llm.LLMProviderFactory import LLMProviderFactory
@@ -81,7 +81,6 @@ app.on_event("startup")(startup_span)
 app.on_event("shutdown")(shutdown_span)
 
 app.include_router(base.base_router)
-app.include_router(auth.auth_router)
 app.include_router(nlp.nlp_router, dependencies=[Depends(limit_gemini_usage)])
 app.include_router(board.board_router, dependencies=[Depends(limit_gemini_usage)])
 app.include_router(chat.chat_router, dependencies=[Depends(limit_gemini_usage)])

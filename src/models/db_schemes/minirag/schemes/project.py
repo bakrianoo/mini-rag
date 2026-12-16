@@ -7,8 +7,10 @@ from sqlalchemy.orm import relationship
 class Project(SQLAlchemyBase):
 
     __tablename__ = "projects"
-    
+
     project_id = Column(Integer, primary_key=True, autoincrement=True)
+    # Ownership is stored in the existing projects.user_id migration column.
+    owner_id = Column("user_id", Integer, nullable=True, index=True)
     project_uuid = Column(UUID(as_uuid=True), default=uuid.uuid4, unique=True, nullable=False)
 
     created_at = Column(DateTime(timezone=True), server_default=func.now(), nullable=False)
