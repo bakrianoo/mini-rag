@@ -468,15 +468,6 @@ Study material:
                         raise ValueError("Evidence is not in the passage.")
                     self._validate_quality(question)
 
-                    if verify_answers:
-                        if not await self._verify(question, chunk):
-                            logger.warning(
-                                "Soft verification failed | chunk=%s | question=%s",
-                                chunk_index,
-                                question["question"][:60],
-                            )
-                            # soft: do not reject; keep the question
-
                 except InsufficientMaterialError as exc:
                     last_error = exc
                     logger.info(
@@ -721,7 +712,7 @@ Rules:
                         self.generation_client.generate_text,
                         prompt=prompt,
                         chat_history=list(chat_history),
-                        max_output_tokens=1200,
+                        max_output_tokens=1800,
                         temperature=0.2 + 0.2 * attempt,
                         response_format="json",
                     )

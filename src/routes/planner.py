@@ -14,7 +14,6 @@ from models.PlannerStatsModel import PlannerStatsModel
 from models.ProjectModel import ProjectModel
 from models.StudyPlanModel import StudyPlanModel
 from models.enums.PlannerEnums import PlannerSignal
-from utils.auth import require_user_project
 
 logger = logging.getLogger("uvicorn.error")
 
@@ -59,7 +58,7 @@ def _exam_dicts(rows) -> list[dict]:
             exam_date=row.exam_date,
             exam_time=row.exam_time,
             card_id=row.card_id,
-        ).model_dump(mode="json")
+        ).model_dump(mode="json", exclude={"card_id"})
         for row in rows
     ]
 
@@ -100,7 +99,7 @@ async def _project_not_found(request: Request, project_id: int):
     return None
 
 
-@planner_router.post("/extract/{project_id}", dependencies=[Depends(require_user_project)])
+@planner_router.post("/extract/{project_id}")
 async def extract_schedule(
     request: Request,
     project_id: int,
@@ -154,7 +153,7 @@ async def extract_schedule(
         )
 
 
-@planner_router.put("/schedule/{project_id}", dependencies=[Depends(require_user_project)])
+@planner_router.put("/schedule/{project_id}")
 async def save_schedule(request: Request, project_id: int, body: SaveScheduleRequest):
     """Save the reviewed schedule. It replaces the project's previous one."""
     not_found = await _project_not_found(request, project_id)
@@ -174,7 +173,7 @@ async def save_schedule(request: Request, project_id: int, body: SaveScheduleReq
     return _respond(status.HTTP_200_OK, PlannerSignal.SCHEDULE_SAVED, exams=_exam_dicts(rows))
 
 
-@planner_router.get("/schedule/{project_id}", dependencies=[Depends(require_user_project)])
+@planner_router.get("/schedule/{project_id}")
 async def get_schedule(request: Request, project_id: int):
     not_found = await _project_not_found(request, project_id)
     if not_found is not None:
@@ -185,7 +184,7 @@ async def get_schedule(request: Request, project_id: int):
 
     return _respond(status.HTTP_200_OK, PlannerSignal.SCHEDULE_FETCHED, exams=_exam_dicts(rows))
 
-@planner_router.delete("/schedule/{project_id}", dependencies=[Depends(require_user_project)])
+@planner_router.delete("/schedule/{project_id}")
 async def delete_schedule(request: Request, project_id: int):
     """Delete the saved exam schedule and the plan built from it."""
     not_found = await _project_not_found(request, project_id)
@@ -202,7 +201,7 @@ async def delete_schedule(request: Request, project_id: int):
 
     return _respond(status.HTTP_200_OK, PlannerSignal.SCHEDULE_DELETED)
 
-@planner_router.post("/generate/{project_id}", dependencies=[Depends(require_user_project)])
+@planner_router.post("/generate/{project_id}")
 async def generate_plan(request: Request, project_id: int, body: GeneratePlanRequest):
     """Build a study plan from the saved schedule and save it (replaces the old one)."""
     not_found = await _project_not_found(request, project_id)
@@ -274,7 +273,7 @@ async def generate_plan(request: Request, project_id: int, body: GeneratePlanReq
         )
 
 
-@planner_router.get("/plan/{project_id}", dependencies=[Depends(require_user_project)])
+@planner_router.get("/plan/{project_id}")
 async def get_plan(request: Request, project_id: int):
     """The saved plan, or plan=null if none was created yet.
     The plan is deleted once the last exam day has passed."""
@@ -295,7 +294,7 @@ async def get_plan(request: Request, project_id: int):
     return _respond(status.HTTP_200_OK, PlannerSignal.PLAN_FETCHED, **_plan_payload(record))
 
 
-@planner_router.delete("/plan/{project_id}", dependencies=[Depends(require_user_project)])
+@planner_router.delete("/plan/{project_id}")
 async def delete_plan(request: Request, project_id: int):
     not_found = await _project_not_found(request, project_id)
     if not_found is not None:

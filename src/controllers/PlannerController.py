@@ -95,7 +95,11 @@ class PlannerController:
             try:
                 if isinstance(item, dict):
                     item = {**item, "exam_time": self._clean_time(item.get("exam_time"))}
-                exams.append(ExamItem.model_validate(item).model_dump(mode="json"))
+                exams.append(
+                    ExamItem.model_validate(item).model_dump(
+                        mode="json", exclude={"card_id"}
+                    )
+                )
             except ValidationError:
                 logger.warning("Skipping invalid exam row: %s", item)
 

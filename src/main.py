@@ -1,16 +1,38 @@
-from fastapi import FastAPI, Depends
+import asyncio
+import time
+from collections import defaultdict, deque
+from fastapi import FastAPI, Depends, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.engine import URL
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncSession
 from sqlalchemy.orm import sessionmaker
 
 from routes import base, nlp, chat, board, quiz, planner, projects
-from utils.auth import get_current_user, limit_gemini_usage
 from helpers.config import get_settings
 from stores.llm.LLMProviderFactory import LLMProviderFactory
 from stores.vectordb.VectorDBProviderFactory import VectorDBProviderFactory
 from stores.llm.templates.template_parser import TemplateParser
 from utils.metrics import setup_metrics
+
+_rate_events: dict[str, deque[float]] = defaultdict(deque)
+_rate_lock = asyncio.Lock()
+
+
+async def limit_gemini_usage(request: Request) -> None:
+    """Fixed rolling request limits, keyed by project id when present, otherwise client IP."""
+    now = time.time()
+    project_id = request.path_params.get("project_id")
+    client_ip = request.client.host if request.client else "unknown-client"
+    key = f"project:{project_id}" if project_id is not None else f"ip:{client_ip}"
+    async with _rate_lock:
+        events = _rate_events[key]
+        while events and now - events[0] >= 86_400:
+            events.popleft()
+        if len(events) >= 1000:
+            raise HTTPException(status_code=429, detail="Daily usage limit exceeded")
+        if sum(now - event < 60 for event in events) >= 60:
+            raise HTTPException(status_code=429, detail="Per-minute usage limit exceeded")
+        events.append(now)
 
 app = FastAPI()
 
@@ -85,7 +107,7 @@ app.include_router(nlp.nlp_router, dependencies=[Depends(limit_gemini_usage)])
 app.include_router(board.board_router, dependencies=[Depends(limit_gemini_usage)])
 app.include_router(chat.chat_router, dependencies=[Depends(limit_gemini_usage)])
 app.include_router(quiz.quiz_router, dependencies=[Depends(limit_gemini_usage)])
-app.include_router(projects.projects_router, dependencies=[Depends(get_current_user)])
+app.include_router(projects.projects_router)
 app.include_router(planner.planner_router, dependencies=[Depends(limit_gemini_usage)])
 
 app.add_middleware(

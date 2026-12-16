@@ -635,7 +635,7 @@ class ChatController:
         if wants_docs:
             return "DOCS"
 
-        return "UNCERTAIN"
+        return "STUDY"
 
     async def _retrieve_context(
 
