@@ -456,7 +456,7 @@ Study material:
                         self.generation_client.generate_text,
                         prompt=prompt,
                         chat_history=list(chat_history),
-                        max_output_tokens=1200,
+                        max_output_tokens=8000,
                         temperature=0.2 + 0.2 * attempt,
                         response_format="json",
                     )

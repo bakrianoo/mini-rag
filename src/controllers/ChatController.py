@@ -113,6 +113,10 @@ RETRIEVAL_LIMIT = 3
 
 MAX_CHUNK_CHARS = 800
 
+DETAILED_RETRIEVAL_LIMIT = 12
+
+DETAILED_CHUNK_CHARS = 1400
+
 MAX_HISTORY_MESSAGES = 10
 
 ROUTER_HISTORY_MESSAGES = 5
@@ -645,6 +649,8 @@ class ChatController:
 
         question: str,
         card_id: int,
+        max_chunks: int = RETRIEVAL_LIMIT,
+        max_chunk_chars: int = MAX_CHUNK_CHARS,
         min_score: float = 0.35
 
     )  -> tuple[str, list]:
@@ -658,7 +664,7 @@ class ChatController:
 
                 text=question,
 
-                limit=RETRIEVAL_LIMIT * 2,
+                limit=max_chunks * 2,
                 card_id=card_id,
 
 
@@ -710,7 +716,7 @@ class ChatController:
 
             chunk_text = self.generation_client.process_text(
 
-                content.strip()[:MAX_CHUNK_CHARS]
+                content.strip()[:max_chunk_chars]
 
             )
 
@@ -732,7 +738,7 @@ class ChatController:
 
             parts.append(document_prompt)
             metas.append(getattr(document, "metadata", None))
-            if len(parts) >= RETRIEVAL_LIMIT:
+            if len(parts) >= max_chunks:
 
                 break
 
@@ -938,6 +944,7 @@ class ChatController:
 
         needs_image = route in ("IMAGE", "BOTH")
         needs_docs = route in ("DOCS", "BOTH")
+        detailed_document_answer = self._wants_detailed_document_answer(question)
         # Retrieve context only when needed
         context = ""
         sources = []
@@ -951,6 +958,16 @@ class ChatController:
                 project=project,
                 question=self._build_search_query(question, history),
                 card_id=card_id,
+                max_chunks=(
+                    DETAILED_RETRIEVAL_LIMIT
+                    if detailed_document_answer
+                    else RETRIEVAL_LIMIT
+                ),
+                max_chunk_chars=(
+                    DETAILED_CHUNK_CHARS
+                    if detailed_document_answer
+                    else MAX_CHUNK_CHARS
+                ),
             )
           sources = self._build_sources(metas)
  
@@ -1083,6 +1100,17 @@ class ChatController:
                 if footer_prompt
                 else question
             )
+        if detailed_document_answer and context:
+            system_content += (
+                "\n\n## Detailed explanation from the uploaded material\n"
+                "Cover the distinct important ideas in the supplied excerpts. "
+                "Explain what each idea means and how the ideas, steps, or causes "
+                "connect. Include useful examples or details only when the material "
+                "contains them. Do not compress the answer into only a few broad "
+                "labels. Do not claim to cover parts of the file that are absent "
+                "from the supplied excerpts.\n"
+            )
+
         if metas:
          system_content += USED_INSTRUCTION
 
@@ -1199,6 +1227,25 @@ class ChatController:
     "answer": final,
     "sources": sources if route in ("DOCS", "BOTH", "STUDY") else [],
 }                   
+
+    @staticmethod
+    def _wants_detailed_document_answer(question: str) -> bool:
+        english_detail = re.search(
+            r"\b(?:summarize|summarise|summary|overview|explain|explanation|"
+            r"elaborate|detailed|in detail|more detail|what is|what are|"
+            r"define|how does|how do|why does|why do)\b",
+            question,
+            re.IGNORECASE,
+        )
+        arabic_detail = re.search(
+            r"\u0644\u062e\u0635|\u062a\u0644\u062e\u064a\u0635|"
+            r"\u0645\u0644\u062e\u0635|\u0634\u0631\u062d|"
+            r"\u062a\u0641\u0635\u064a\u0644|\u0627\u0643\u062a\u0631|"
+            r"\u0623\u0643\u062b\u0631|\u0627\u064a\u0647|"
+            r"\u0645\u0627\s+\u0647\u0648|\u0645\u0627\s+\u0647\u064a",
+            question,
+        )
+        return bool(english_detail or arabic_detail)
 
     @staticmethod
     def _build_search_query(question: str, history: list) -> str:
