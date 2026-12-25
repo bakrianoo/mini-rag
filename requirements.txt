@@ -1,3 +1,4 @@
 fastapi==0.168.5
 uvicorn[standard]==0.58.0
 python-multipart==0.0.37
+python-dotenv==1.2.4
